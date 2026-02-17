@@ -1,19 +1,20 @@
 # Old-Man Tamagotchi App — Feature Documentation
 
 **Prefix:** `webapp_`
-**Version:** 1.0.0
+**Version:** 1.1.0
 **Status:** Complete
 **Created:** 2026-02-17
+**Updated:** 2026-02-17 — added custom avatar types (§4.1, §4.7, §4.8, §4.10, §4.11, §4.12)
 
 ---
 
 ## 1. Overview
 
-The old-man tamagotchi app is a **single-player, browser-based virtual pet simulator** where the player cares for an elderly man with the goal of keeping him alive and happy long enough to reach his **100th birthday**. It is casual entertainment with no multiplayer, no combat, and no narrative story — purely a care and nurture game.
+The old-man tamagotchi app is a **single-player, browser-based virtual pet simulator** where the player cares for a randomly assigned character — a child, an adult, or an old man — with the goal of keeping them alive and happy long enough to reach their milestone age. It is casual entertainment with no multiplayer, no combat, and no narrative story — purely a care and nurture game.
 
 ### Motivation
 
-A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult audiences who grew up with the original devices. The elderly theme creates a comedic and relatable spin on virtual pet mechanics.
+A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult audiences who grew up with the original devices. The expanded avatar roster gives each run a different personality and age window, increasing replayability.
 
 ---
 
@@ -21,16 +22,18 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 
 ### In Scope
 - Single-player web browser experience (no backend, no server)
-- Virtual character (old man) with 6 decaying stats
+- Three avatar types randomly assigned each run: **Child**, **Adult**, **Old Man**
+- Each avatar has a distinct starting age, win age, and sprite color/style variant
+- Virtual character with 6 decaying stats (same stats for all avatar types)
 - Real-time stat decay and aging (time passes even while browser is closed)
 - Player care actions: Feed, Rest, Medicate, Bathe, Entertain
 - Random positive and negative events with mechanical and narrative effects
 - Real-time day/night cycle with sleep mechanics
-- Win condition: old man reaches age 100
+- Win condition: character reaches their milestone age (Child: 21, Adult: 65, Old Man: 100)
 - Death condition: any stat reaches zero
-- Post-run obituary generated from game history (pre-written snippets)
+- Post-run obituary generated from game history (pre-written snippets), tone adapted per avatar type
 - Multiple runs with saved legacy/obituary history stored in browser
-- Pixel art sprite with state-based animations
+- Pixel art sprite with state-based animations and per-avatar color/style variants
 - No audio
 
 ### Explicitly Out of Scope
@@ -50,8 +53,9 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
      |
      v
 [New Game Init]
-  - Assign random old-man name
-  - Set starting age: 65
+  - Randomly assign avatar type: Child | Adult | Old Man
+  - Assign random name from shared name list
+  - Set starting age per avatar type (Child: 5, Adult: 30, Old Man: 65)
   - Initialize all stats to 100%
   - Store state in localStorage
      |
@@ -77,7 +81,7 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
      |                        [Save run to local history]
      |                        [Offer "Play Again"]
      |
-     +--- [Age reaches 100] --> [WIN]
+     +--- [Age reaches win age] --> [WIN]   (Child: 21, Adult: 65, Old Man: 100)
                                     |
                                     v
                              [Celebration animation]
@@ -88,7 +92,7 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 
 **Decision Points:**
 - Any stat → 0: triggers death path
-- Age = 100: triggers win path
+- Age ≥ win age (21 / 65 / 100 depending on avatar type): triggers win path
 - Sleep window active: restricts player interaction, restores Energy
 - Event fires: displays banner, applies stat effect
 
@@ -101,11 +105,20 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 **Trigger:** Player starts a new game (first visit or after a completed run)
 
 **Operations:**
-1. Randomly assign a name from a pre-written list of old-man names (e.g., Gerald, Harold, Norman, etc.)
-2. Set starting age to **65**
-3. Initialize all 6 stats to **100** (max value)
-4. Record `game_start_timestamp` in localStorage
-5. Record initial state object in localStorage
+1. Randomly assign an avatar type from: `child`, `adult`, `old_man` (equal probability, 1-in-3 each)
+2. Randomly assign a name from the shared name list (e.g., Gerald, Harold, Norman, etc.) — same list for all avatar types
+3. Set starting age per avatar type (see table below)
+4. Initialize all 6 stats to **100** (max value)
+5. Record `game_start_timestamp` in localStorage
+6. Record initial state object in localStorage
+
+**Avatar type reference:**
+
+| `avatarType` | Starting Age | Win Age | Run Window |
+|--------------|-------------|---------|------------|
+| `child`      | 5           | 21      | 16 years   |
+| `adult`      | 30          | 65      | 35 years   |
+| `old_man`    | 65          | 100     | 35 years   |
 
 **Output:** Fully initialized game state persisted to localStorage
 
@@ -114,6 +127,7 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 {
   "currentRun": {
     "name": "Gerald",
+    "avatarType": "old_man",
     "age": 65,
     "startTimestamp": 1739800000000,
     "lastTickTimestamp": 1739800000000,
@@ -142,7 +156,9 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 **Time model:**
 - **1 real-world minute = 1 in-game day**
 - **1 in-game hour = 2.5 real-world seconds** (60 seconds ÷ 24 hours)
-- Full lifespan (65 → 100 = 35 in-game years = 12,775 in-game days) = ~12,775 real minutes ≈ **9 real-world days** per run
+- Old Man lifespan (65 → 100 = 35 in-game years = 12,775 in-game days) = ~12,775 real minutes ≈ **9 real-world days** per run
+- Adult lifespan (30 → 65 = 35 in-game years) = same ~9 real-world days per run
+- Child lifespan (5 → 21 = 16 in-game years = 5,840 in-game days) = ~5,840 real minutes ≈ **~4 real-world days** per run
 
 **Operations on each tick (interval: every 1 real second):**
 1. Calculate elapsed real-world time since `lastTickTimestamp`
@@ -157,7 +173,7 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 **On tab re-open (catch-up):**
 - When the player opens the browser, compute time elapsed since `lastTickTimestamp`
 - Apply full catch-up in one batch: decay stats and advance age as if the ticker had been running
-- Since the old man ages rapidly (1 min = 1 day), long absences will result in significant age advancement and potential death from stat decay
+- Since all avatars age rapidly (1 min = 1 day), long absences will result in significant age advancement and potential death from stat decay
 - No mercy mechanic — stats decay and death can occur while browser is closed
 
 **Constraints:**
@@ -301,9 +317,10 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 ### 4.7 Sprite and UI Rendering
 
 **Sprite:**
-- Pixel art character representing the old man
-- Sprite state is determined by the **lowest stat value** among all 6 stats
-- State tiers:
+- Pixel art character representing the current avatar
+- All avatar types share the **same base sprite artwork** with a distinct color/style variant applied per type
+- If a color variant for a specific avatar type has not been implemented, the sprite area is rendered **empty** (no fallback to another avatar's sprite)
+- Sprite state is determined by the **lowest stat value** among all 6 stats — same tiers for all avatar types:
 
 | Lowest Stat Value | Sprite State |
 |------------------|--------------|
@@ -312,6 +329,14 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 | 25–49 | Struggling (drooping, slow animation) |
 | 1–24 | Critical (distressed, urgent animation) |
 | 0 | Death animation (one-time, triggers death sequence) |
+
+**Avatar color/style variants:**
+
+| `avatarType` | Visual variant |
+|-------------|----------------|
+| `child`     | Distinct color palette applied to base sprite |
+| `adult`     | Distinct color palette applied to base sprite |
+| `old_man`   | Original sprite (no variant applied) |
 
 **Stat bars:**
 - 6 labeled progress bars, one per stat
@@ -341,11 +366,11 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 **Operations:**
 1. Stop the game ticker
 2. Display death animation on sprite
-3. Generate obituary (see §4.9)
+3. Generate obituary (see §4.9) — tone is adapted per avatar type (same dark comedy voice, age-appropriate language)
 4. Save completed run to localStorage `runs` array
 5. Clear `currentRun` from localStorage
 6. Show obituary screen with:
-   - Old man's name and age at death
+   - Character's name and age at death
    - Cause of death (which stat hit 0)
    - Generated narrative obituary text
    - Button: "Play Again"
@@ -367,16 +392,25 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 
 **Data available for snippet selection:**
 - `name`, `age` at death
+- `avatarType` — used to select the appropriate snippet set and age milestone references
 - Which stat hit 0 (cause of death)
 - `eventHistory` (all events that fired)
 - Average stat values over lifespan (derived from event log)
 - Milestones passed (birthdays, event types)
 
+**Tone by avatar type:**
+
+| `avatarType` | Obituary tone |
+|-------------|---------------|
+| `old_man`   | Darkly comic; classic elderly framing ("He lived a long, difficult life...") |
+| `adult`     | Same dark comedy; adult-life framing ("She never quite made it to retirement...") |
+| `child`     | Same dark comedy; age-appropriate framing, childhood milestones referenced |
+
 **Output:** A paragraph of 3–5 sentences combining selected snippets.
 
 **Constraints:**
 - No external API calls — fully client-side
-- Snippets are hardcoded in the JS application
+- Snippets are hardcoded in the JS application, with separate snippet sets per avatar type
 - The obituary must always be grammatically coherent (snippets must be designed to compose cleanly)
 
 ---
@@ -389,6 +423,7 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 ```json
 {
   "name": "Harold",
+  "avatarType": "old_man",
   "startAge": 65,
   "deathAge": 78,
   "causeOfDeath": "medication",
@@ -413,17 +448,47 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 
 ### 4.11 Win Sequence
 
-**Trigger:** Old man's age reaches **100**
+**Trigger:** Character's age reaches the avatar-type win age (Child: 21, Adult: 65, Old Man: 100)
 
 **Operations:**
 1. Stop game ticker
-2. Display celebration animation (sprite enters special "centenarian" state)
-3. Generate victory summary using obituary snippet system (positive framing)
+2. Display celebration animation (sprite enters special "milestone" state)
+3. Generate victory summary using obituary snippet system (positive framing, tone adapted per avatar type)
 4. Save run to localStorage `runs` array with `result: "win"`
 5. Show celebration screen with:
-   - Old man's name and age
-   - Victory narrative text
+   - Character's name and age
+   - Victory narrative text — Old Man uses "100th birthday" framing; Child and Adult use generic "made it to age X" framing
    - Button: "Play Again"
+
+**Win text by avatar type:**
+
+| `avatarType` | Win milestone text |
+|-------------|-------------------|
+| `old_man`   | "[Name] reached their 100th birthday!" (existing text) |
+| `adult`     | "[Name] made it to age 65!" |
+| `child`     | "[Name] made it to age 21!" |
+
+---
+
+### 4.12 Avatar Configuration Reference
+
+This section is the single source of truth for all per-avatar constants.
+
+| Property | `child` | `adult` | `old_man` |
+|----------|---------|---------|-----------|
+| Starting age | 5 | 30 | 65 |
+| Win age | 21 | 65 | 100 |
+| Run window (years) | 16 | 35 | 35 |
+| Sprite variant | Color variant A | Color variant B | Original |
+| Name list | Shared (same list) | Shared (same list) | Shared (same list) |
+| Stat count | 6 | 6 | 6 |
+| Decay rate | Same | Same | Same |
+| Hygiene→Health exception | Yes | Yes | Yes |
+| Event pool | Shared | Shared | Shared |
+| Action labels | Unchanged | Unchanged | Unchanged |
+| Sleep cycle | Unchanged | Unchanged | Unchanged |
+
+**Assignment:** Avatar type is randomly assigned at game initialization, with equal 1-in-3 probability for each type. The player has no manual selection screen.
 
 ---
 
@@ -476,8 +541,19 @@ A humorous, nostalgic twist on the classic tamagotchi formula, updated for adult
 - Viewing history does not pause the game
 
 ### Win Age Exceeded in Catch-Up
-- If catch-up calculation results in age ≥ 100 AND no stat reached 0 first, this is treated as a **win**
+- If catch-up calculation results in age ≥ win age AND no stat reached 0 first, this is treated as a **win**
+- Win age used is the avatar type's win age (Child: 21, Adult: 65, Old Man: 100)
 - Age check is evaluated before death check in the catch-up sequence
+
+### Existing Runs Without avatarType (Pre-Feature Saves)
+- Run records saved before this feature existed will not have an `avatarType` field
+- These runs are considered **incompatible** and are silently discarded on load
+- The game treats the absence of valid runs as a fresh start with no history
+- No migration or fallback is performed
+
+### Stat Critical Threshold Reached Before Win Age
+- A child or adult with stats near zero who also approaches their win age: death check takes precedence if a stat hits 0 before the win age is reached
+- Win is only awarded if age ≥ win age **and** all stats are still > 0 at the moment of the check
 
 ---
 
@@ -512,6 +588,7 @@ names.js         — list of old-man names for random assignment
 - All game state lives in localStorage under a single structured key
 - On every tick, the full state object is serialized and written
 - On load, state is deserialized and validated before use
+- `avatarType` is validated on load; if missing or not one of `child | adult | old_man`, the run is discarded and a new game starts
 
 ### Ticker Implementation
 ```javascript
@@ -567,3 +644,17 @@ setInterval(() => {
 | Audio | None | Out of scope |
 | Multiplayer | None | Out of scope |
 | Save loss | Permanent — no recovery | Simpler implementation, browser storage is the only save |
+| Avatar selection | Random per run (no player choice) | Adds surprise and replayability; avoids a selection UI screen |
+| Avatar types | Child (5→21), Adult (30→65), Old Man (65→100) | Thematically distinct life stages; equal 35-year windows for adult/old man, shorter for child |
+| Teen as separate type | Excluded — only Child, Adult, Old Man | Keeps roster simple; teen is covered thematically by the child/adult range |
+| Gender for adults | Gender-neutral "Adult" type | Reduces avatar count; avoids unnecessary gender mechanics |
+| Stats per avatar | Same 6 stats for all types | Uniform mechanics; no re-learning curve between runs |
+| Decay rate per avatar | Same for all types | Consistent difficulty across avatar types |
+| Event pool | Shared across all avatars | Simpler implementation; events are abstract enough to apply to any life stage |
+| Name list | Shared across all avatars | Simple; names are flavour text, not avatar-specific |
+| Sprite implementation | Same base sprite, color/style variant per avatar | Reduces art assets; single base sprite to maintain |
+| Missing sprite variant | Render empty (no fallback) | Avoids confusing visual mismatch; highlights when a variant is missing |
+| Obituary tone | Same dark comedy, age-appropriate language | Consistent voice; child/adult just reference different milestones |
+| Win text | Old man keeps "100th birthday"; others use generic "made it to age X" | Old man text is iconic; generic fallback avoids designing bespoke text for each type |
+| Pre-feature saves | Discarded silently (incompatible) | No migration complexity; `avatarType` is mandatory for correct behaviour |
+| Run history display | No avatar type shown in history list | Keeps history view unchanged; avatar is internal context |
